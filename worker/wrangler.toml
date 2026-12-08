@@ -5,7 +5,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 # Update this to your Cloudflare Pages URL in production (e.g. "https://your-school.pages.dev")
-CORS_ORIGIN = "http://localhost:3000"
+CORS_ORIGIN = "https://schoolerp.omkarpatil.me"
 
 # Set JWT_SECRET via `wrangler secret put JWT_SECRET` for production.
 # For local `wrangler dev`, create `worker/.dev.vars` with:
