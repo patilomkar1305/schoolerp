@@ -1,0 +1,21 @@
+name = "school-erp-api"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Update this to your Cloudflare Pages URL in production (e.g. "https://your-school.pages.dev")
+CORS_ORIGIN = "http://localhost:3000"
+
+# Set JWT_SECRET via `wrangler secret put JWT_SECRET` for production.
+# For local `wrangler dev`, create `worker/.dev.vars` with:
+# JWT_SECRET="replace-with-a-long-random-secret"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "school-erp-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "school-erp-assets"

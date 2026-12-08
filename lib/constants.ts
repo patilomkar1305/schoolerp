@@ -1,0 +1,1 @@
+export const DELETION_RECOVERY_WINDOW_DAYS = 30;

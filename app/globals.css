@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Design direction: institutional trust over trend.
+  Deep navy (authority, tradition) + warm brass/gold (achievement, ceremony)
+  instead of the generic cream+terracotta or dark+neon patterns.
+*/
+@layer base {
+  :root {
+    --background: 40 30% 98%;
+    --foreground: 215 35% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 215 35% 12%;
+
+    --primary: 215 55% 18%;        /* deep navy */
+    --primary-foreground: 40 30% 98%;
+
+    --secondary: 38 42% 92%;
+    --secondary-foreground: 215 45% 15%;
+
+    --accent: 38 65% 48%;          /* warm brass/gold */
+    --accent-foreground: 215 45% 12%;
+
+    --muted: 220 15% 95%;
+    --muted-foreground: 215 15% 40%;
+
+    --destructive: 0 65% 48%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 15% 88%;
+    --input: 220 15% 88%;
+    --ring: 215 55% 18%;
+
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Utility for enforcing zero-break image containers site-wide */
+@layer utilities {
+  .img-frame {
+    @apply relative overflow-hidden bg-muted;
+  }
+}

@@ -1,0 +1,577 @@
+// ============================================================================
+// School Management & ERP System — Prisma Schema (MySQL)
+// ============================================================================
+// NOTE ON MYSQL-SPECIFIC ANNOTATIONS:
+// - All id/foreign-key String fields use @db.VarChar(30) — cuid() values are
+//   ~25 chars, and explicit short widths keep every compound @@unique /
+//   @@index safely under InnoDB's index key-length limits regardless of
+//   MySQL version or row-format config (this matters for MySQL specifically;
+//   Postgres has no such limit).
+// - Fields used in compound indexes (className, section, examName, category)
+//   are similarly bounded.
+// - Genuinely long free-text fields (notice/blog content, remarks, reasons,
+//   descriptions) use @db.Text explicitly. Prisma's MySQL default for a bare
+//   `String` is VARCHAR(191) (chosen to fit single-column index limits) —
+//   without @db.Text here, real notice/blog content over 191 characters
+//   would fail to insert. Postgres defaults to TEXT, which is why this only
+//   matters after switching providers.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum Role {
+  PRINCIPAL
+  ADMIN_STAFF
+  TEACHING_STAFF
+  NON_TEACHING_STAFF
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  HALF_DAY
+  ON_LEAVE
+  HOLIDAY
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum LeaveType {
+  SICK
+  CASUAL
+  EARNED
+  MATERNITY
+  PATERNITY
+  UNPAID
+  OTHER
+}
+
+// Only PENDING/CONTACTED — ENROLLED/REJECTED were dropped as redundant:
+// once a family is enrolled or the enquiry goes nowhere, the follow-up
+// loop this status drives is over, and that outcome belongs on the
+// Student/record-keeping side, not as a lead-status value here.
+enum AdmissionStatus {
+  PENDING
+  CONTACTED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum CertificateType {
+  BONAFIDE
+  TRANSFER
+  CHARACTER
+}
+
+enum NoticeAudience {
+  ALL
+  STAFF
+  STUDENTS
+  PUBLIC
+}
+
+enum CmsSectionType {
+  TEXT
+  RICH_TEXT
+  IMAGE
+  BANNER
+  JSON
+}
+
+enum BlogStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// ============================================================================
+// AUTH / USER
+// ============================================================================
+
+model User {
+  id            String    @id @default(cuid()) @db.VarChar(30)
+  name          String
+  email         String    @unique
+  passwordHash  String
+  role          Role
+  isActive      Boolean   @default(true)
+  image         String?   @db.VarChar(500)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Soft-delete with a recovery window — distinct from isActive.
+  // isActive=false ("Deactivated") is an instantly-reversible toggle, no
+  // expiry. deletedAt set ("Deleted") moves the account into Recently
+  // Deleted for 30 days, after which prisma/purge-deleted-accounts.ts can
+  // permanently remove it (see that script for why the purge can't always
+  // succeed — records with dependent history, e.g. marks entered, are
+  // preserved rather than orphaning that data).
+  deletedAt     DateTime?
+
+  staffProfile  StaffProfile?
+  marksEntered  Mark[]           @relation("MarksEnteredBy")
+  noticesPosted Notice[]         @relation("NoticePostedBy")
+  blogsAuthored BlogPost[]       @relation("BlogAuthor")
+  certificatesIssued IssuedCertificate[] @relation("CertificateIssuedBy")
+  cmsEdits      CmsContent[]     @relation("CmsEditedBy")
+
+  @@index([role])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+// ============================================================================
+// STAFF / HR
+// ============================================================================
+
+model StaffProfile {
+  id             String    @id @default(cuid()) @db.VarChar(30)
+  userId         String    @unique @db.VarChar(30)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  employeeCode   String    @unique
+  designation    String
+  department     String?
+  qualification  String?
+  phone          String?
+  address        String?   @db.Text
+  dateOfBirth    DateTime?
+  dateOfJoining  DateTime  @default(now())
+  bankAccountNo  String?
+  bankIfsc       String?
+  photoUrl       String?   @db.VarChar(500)
+
+  // Free-form extra fields the school wants to track but aren't worth a
+  // dedicated column (e.g. "Blood Group", "Emergency Contact"). Stored as
+  // {label: value} so Staff Directory can offer an add/remove-field UI
+  // without a schema migration every time someone wants to track one more
+  // thing.
+  customFields   Json?
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  attendance     StaffAttendance[]
+  leaveRequests  LeaveRequest[]
+  timetables     Timetable[]
+  classTeacherOf ClassTeacher[]
+  subjectTeachings SubjectTeacher[]
+
+  @@map("staff_profiles")
+}
+
+// Defines ONE custom field (e.g. "Blood Group") that applies to every staff
+// member by default — this is the global list the Staff Directory's
+// Add/Remove Field controls manage. A staff member's own StaffProfile.customFields
+// JSON holds only the VALUES, keyed by the label here; a field with no value
+// yet for someone just shows blank, so adding a field never requires visiting
+// every staff member one by one.
+//
+// deletedAt: soft-delete with the same 30-day recovery window as User above
+// (see DELETION_RECOVERY_WINDOW_DAYS in lib/, and prisma/purge-deleted-accounts.ts
+// for the purge job) — removing a field doesn't drop anyone's stored values,
+// it just hides the column until restored or purged.
+model StaffCustomFieldDefinition {
+  id        String    @id @default(cuid()) @db.VarChar(30)
+  label     String    @unique @db.VarChar(100)
+  order     Int       @default(0)
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  @@index([deletedAt])
+  @@map("staff_custom_field_definitions")
+}
+
+// One row per (academic year, class, division) that has a homeroom/class
+// teacher assigned. Not every class-section needs a row — only ones with a
+// teacher assigned.
+model ClassTeacher {
+  id             String       @id @default(cuid()) @db.VarChar(30)
+  academicYear   String       @default("2026-27") @db.VarChar(9)
+  className      String       @db.VarChar(50)
+  section        String       @db.VarChar(20)
+
+  staffProfileId String       @db.VarChar(30)
+  staffProfile   StaffProfile @relation(fields: [staffProfileId], references: [id], onDelete: Cascade)
+
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([academicYear, className, section])
+  @@map("class_teachers")
+}
+
+// "This teacher teaches this subject to this class-division in this
+// academic year." Managed from Admin → Classes. It is what limits a
+// teacher's Marks Entry and test creation to their own subjects/classes.
+model SubjectTeacher {
+  id             String       @id @default(cuid()) @db.VarChar(30)
+  academicYear   String       @default("2026-27") @db.VarChar(9)
+  className      String       @db.VarChar(50)
+  section        String       @db.VarChar(20)
+  subjectName    String       @db.VarChar(100)
+
+  staffProfileId String       @db.VarChar(30)
+  staffProfile   StaffProfile @relation(fields: [staffProfileId], references: [id], onDelete: Cascade)
+
+  createdAt      DateTime     @default(now())
+
+  @@unique([academicYear, className, section, subjectName])
+  @@index([staffProfileId])
+  @@map("subject_teachers")
+}
+
+// The real, final classes the school has (e.g. "10 B"), managed from
+// Admin → Classes. A class-division has to be created here first — only
+// then can students be enrolled into it, a class teacher assigned, and it
+// show up in Timetable / Examinations / Marks Entry pickers.
+model ClassDivision {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  className String   @db.VarChar(10)
+  section   String   @db.VarChar(10)
+  createdAt DateTime @default(now())
+
+  @@unique([className, section])
+  @@map("class_divisions")
+}
+
+model StaffAttendance {
+  id             String            @id @default(cuid()) @db.VarChar(30)
+  staffProfileId String            @db.VarChar(30)
+  staffProfile   StaffProfile      @relation(fields: [staffProfileId], references: [id], onDelete: Cascade)
+
+  date           DateTime          @db.Date
+  status         AttendanceStatus
+  checkIn        DateTime?
+  checkOut       DateTime?
+  remarks        String?           @db.Text
+
+  recordedById   String?           @db.VarChar(30)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@unique([staffProfileId, date])
+  @@index([date])
+  @@map("staff_attendance")
+}
+
+model LeaveRequest {
+  id             String        @id @default(cuid()) @db.VarChar(30)
+  staffProfileId String        @db.VarChar(30)
+  staffProfile   StaffProfile  @relation(fields: [staffProfileId], references: [id], onDelete: Cascade)
+
+  leaveType      LeaveType
+  startDate      DateTime      @db.Date
+  endDate        DateTime      @db.Date
+  reason         String        @db.Text
+  status         LeaveStatus   @default(PENDING)
+
+  reviewedById   String?       @db.VarChar(30)
+  reviewedAt     DateTime?
+  reviewRemarks  String?       @db.Text
+
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([status])
+  @@map("leave_requests")
+}
+
+// ============================================================================
+// STUDENT / ACADEMICS
+// ============================================================================
+
+model Student {
+  id              String    @id @default(cuid()) @db.VarChar(30)
+  admissionNo     String    @unique
+  rollNo          String?
+  firstName       String
+  lastName        String
+  gender          Gender
+  dateOfBirth     DateTime
+  className       String    @db.VarChar(50)
+  section         String    @db.VarChar(20)
+  guardianName    String
+  guardianPhone   String
+  guardianEmail   String?
+  address         String?   @db.Text
+  photoUrl        String?   @db.VarChar(500)
+  isActive        Boolean   @default(true)
+
+  admissionDate   DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  marks           Mark[]
+  certificates    IssuedCertificate[]
+
+  @@index([className, section])
+  @@map("students")
+}
+
+model AdmissionEnquiry {
+  id              String          @id @default(cuid()) @db.VarChar(30)
+  studentName     String
+  parentName      String
+  phone           String
+  email           String?
+  appliedClass    String
+  message         String?         @db.Text
+  status          AdmissionStatus @default(PENDING)
+  internalNotes   String?         @db.Text
+
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([status])
+  @@map("admission_enquiries")
+}
+
+// A named exam or test (e.g. "Annual Exam", "Unit Test 1") in one academic
+// year. It has no class/dates/term of its own — those varied per class, which
+// is exactly what ExaminationSubject rows below capture: one exam can cover
+// several classes, each with its own subject list and marks.
+model Examination {
+  id           String               @id @default(cuid()) @db.VarChar(30)
+  name         String
+  academicYear String               @default("2026-27") @db.VarChar(9)
+
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  subjects    ExaminationSubject[]
+
+  @@unique([name, academicYear])
+  @@map("examinations")
+}
+
+// Row: "in this Examination, for this class, this subject is worth this
+// many marks, on this date." This is what lets "Annual Exam" have Math/100
+// for Grade 5 and Math/50 for Grade 10 — no separate Subject master list;
+// the subject is just a name typed in here, since the same exam can be
+// the only place that name is ever used.
+model ExaminationSubject {
+  id             String      @id @default(cuid()) @db.VarChar(30)
+
+  examinationId  String      @db.VarChar(30)
+  examination    Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+
+  subjectName    String      @db.VarChar(100)
+  className      String      @db.VarChar(50)
+  maxMarks       Int         @default(100)
+  passMarks      Int         @default(35)
+  examDate       DateTime?   @db.Date
+
+  // Same free-form add/remove-field mechanism as StaffProfile.customFields.
+  customFields   Json?
+
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  marks          Mark[]
+
+  @@unique([examinationId, subjectName, className])
+  @@index([examinationId, className])
+  @@map("examination_subjects")
+}
+
+model Mark {
+  id                   String             @id @default(cuid()) @db.VarChar(30)
+  studentId            String             @db.VarChar(30)
+  student              Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  examinationSubjectId String             @db.VarChar(30)
+  examinationSubject   ExaminationSubject @relation(fields: [examinationSubjectId], references: [id], onDelete: Cascade)
+
+  marksObtained        Decimal            @db.Decimal(5, 2)
+  grade                String?
+  remarks              String?            @db.Text
+
+  enteredById          String             @db.VarChar(30)
+  enteredBy            User               @relation("MarksEnteredBy", fields: [enteredById], references: [id])
+
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@unique([studentId, examinationSubjectId])
+  @@index([studentId])
+  @@map("marks")
+}
+
+model Timetable {
+  id             String        @id @default(cuid()) @db.VarChar(30)
+  className      String        @db.VarChar(50)
+  section        String        @db.VarChar(20)
+  academicYear   String        @default("2026-27") @db.VarChar(9)
+  dayOfWeek      Int
+  periodNumber   Int
+  subjectName    String
+  staffProfileId String?       @db.VarChar(30)
+  staffProfile   StaffProfile? @relation(fields: [staffProfileId], references: [id])
+  startTime      String
+  endTime        String
+
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([academicYear, className, section])
+  @@map("timetables")
+}
+
+model AcademicCalendar {
+  id          String   @id @default(cuid()) @db.VarChar(30)
+  title       String
+  description String?  @db.Text
+  startDate   DateTime
+  endDate     DateTime
+  isHoliday   Boolean  @default(false)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([startDate])
+  @@map("academic_calendar")
+}
+
+// ============================================================================
+// NOTICES / BLOGS / CMS
+// ============================================================================
+
+model Notice {
+  id            String          @id @default(cuid()) @db.VarChar(30)
+  title         String
+  content       String          @db.Text
+  audience      NoticeAudience  @default(ALL)
+  isPublished   Boolean         @default(false)
+  attachmentUrl String?         @db.VarChar(500)
+
+  postedById    String          @db.VarChar(30)
+  postedBy      User            @relation("NoticePostedBy", fields: [postedById], references: [id])
+
+  publishedAt   DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([isPublished, audience])
+  @@map("notices")
+}
+
+model BlogPost {
+  id           String     @id @default(cuid()) @db.VarChar(30)
+  title        String
+  slug         String     @unique
+  excerpt      String?    @db.Text
+  content      String     @db.Text
+  coverImage   String?    @db.VarChar(500)
+  status       BlogStatus @default(DRAFT)
+
+  authorId     String     @db.VarChar(30)
+  author       User       @relation("BlogAuthor", fields: [authorId], references: [id])
+
+  publishedAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([status])
+  @@map("blog_posts")
+}
+
+model GalleryHighlight {
+  id          String   @id @default(cuid()) @db.VarChar(30)
+  title       String
+  description String?  @db.Text
+  imageUrl    String   @db.VarChar(500)
+  category    String   @db.VarChar(50)
+  width       Int?
+  height      Int?
+  displayOrder Int     @default(0)
+  isPublished Boolean  @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category, isPublished])
+  @@map("gallery_highlights")
+}
+
+// Generic key-value / section store for all dynamic client-side text & banners.
+// e.g. key = "landing.hero.title", key = "landing.hero.image", key = "about.mission"
+model CmsContent {
+  id          String         @id @default(cuid()) @db.VarChar(30)
+  key         String         @unique
+  section     String
+  type        CmsSectionType
+  label       String
+
+  textValue   String?        @db.Text
+  imageUrl    String?        @db.VarChar(500)
+  jsonValue   Json?
+
+  editedById  String?        @db.VarChar(30)
+  editedBy    User?          @relation("CmsEditedBy", fields: [editedById], references: [id])
+
+  updatedAt   DateTime       @updatedAt
+  createdAt   DateTime       @default(now())
+
+  @@index([section])
+  @@map("cms_content")
+}
+
+model ContactMessage {
+  id         String   @id @default(cuid()) @db.VarChar(30)
+  name       String
+  email      String
+  phone      String?
+  subject    String?
+  message    String   @db.Text
+  isRead     Boolean  @default(false)
+
+  createdAt  DateTime @default(now())
+
+  @@index([isRead])
+  @@map("contact_messages")
+}
+
+// ============================================================================
+// CERTIFICATES
+// ============================================================================
+
+model IssuedCertificate {
+  id             String          @id @default(cuid()) @db.VarChar(30)
+  studentId      String          @db.VarChar(30)
+  student        Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  type           CertificateType
+  certificateNo  String          @unique
+  issuedDate     DateTime        @default(now())
+  pdfUrl         String?         @db.VarChar(500)
+  dataSnapshot   Json
+
+  issuedById     String          @db.VarChar(30)
+  issuedBy       User            @relation("CertificateIssuedBy", fields: [issuedById], references: [id])
+
+  createdAt      DateTime        @default(now())
+
+  @@index([studentId, type])
+  @@map("issued_certificates")
+}
