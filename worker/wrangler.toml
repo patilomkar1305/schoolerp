@@ -14,7 +14,7 @@ CORS_ORIGIN = "http://localhost:3000"
 [[d1_databases]]
 binding = "DB"
 database_name = "school-erp-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "5f51a30b-b410-4640-80b2-0f76d41bb094"
 
 [[r2_buckets]]
 binding = "BUCKET"
