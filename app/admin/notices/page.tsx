@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredAcademicYear } from "@/lib/api";
+import { academicYearOf } from "@/lib/academic-year";
 import { NoticeAudience } from "@/lib/enums";
 import { NoticeManager } from "@/components/admin/NoticeManager";
 
@@ -18,7 +19,8 @@ export default function NoticesAdminPage() {
   const [notices, setNotices] = useState<NoticeRow[]>([]);
 
   useEffect(() => {
-    apiFetch<{ items: NoticeRow[] }>("/api/admin/notices")
+    const year = getStoredAcademicYear(academicYearOf());
+    apiFetch<{ items: NoticeRow[] }>(`/api/admin/notices?year=${encodeURIComponent(year)}`)
       .then((res) => setNotices(res.items))
       .catch(() => {});
   }, []);

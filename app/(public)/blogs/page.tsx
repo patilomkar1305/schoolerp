@@ -26,10 +26,10 @@ export default function BlogsPage() {
   }, []);
 
   return (
-    <div className="container py-16">
-      <div className="mb-10 text-center">
+    <div className="container py-10 md:py-16">
+      <div className="mb-8 text-center md:mb-10">
         <span className="text-sm font-semibold uppercase tracking-wide text-accent">News</span>
-        <h1 className="mt-2 font-display text-3xl font-bold text-primary">Blog</h1>
+        <h1 className="mt-2 font-display text-2xl font-bold text-primary sm:text-3xl">Blog</h1>
       </div>
 
       <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">

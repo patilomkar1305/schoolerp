@@ -20,11 +20,11 @@ export default function LoginPage() {
   const bannerCaption = cmsText(authContent, "auth.loginBanner.caption");
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-secondary/40 px-4 py-10">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-secondary/40 px-4 py-8 sm:py-10">
       <Link
         href="/"
         aria-label="Back to homepage"
-        className="absolute left-6 top-6 flex items-center gap-2 rounded-full bg-background px-4 py-2 text-sm font-medium text-muted-foreground shadow-sm transition-colors hover:text-primary"
+        className="mb-6 flex items-center gap-2 self-start rounded-full bg-background px-4 py-2 text-sm font-medium text-muted-foreground shadow-sm transition-colors hover:text-primary sm:absolute sm:left-6 sm:top-6 sm:mb-0"
       >
         <Home className="h-4 w-4" />
         Back to Website

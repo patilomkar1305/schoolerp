@@ -11,10 +11,7 @@ import { formatDate } from "@/lib/utils";
 import { Loader2, Pencil, Plus, X } from "lucide-react";
 
 const ROLE_LABEL: Record<Role, string> = {
-  PRINCIPAL: "Admin",
   ADMIN_STAFF: "Admin",
-  TEACHING_STAFF: "Admin",
-  NON_TEACHING_STAFF: "Admin",
 };
 
 export interface StaffDirectoryRow {
@@ -152,8 +149,8 @@ export function StaffDirectoryManager({
         )}
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto rounded-lg border border-border">
+        <table className="w-full min-w-[800px] text-sm">
           <thead className="border-b border-border bg-secondary/50 text-left text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Employee Code</th>

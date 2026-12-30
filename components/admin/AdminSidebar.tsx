@@ -6,13 +6,10 @@ import { Role } from "@/lib/enums";
 import { useAuth } from "@/lib/client-auth";
 import { getNavItemsForRole, type NavItem } from "@/lib/nav-config";
 import { cn } from "@/lib/utils";
-import { GraduationCap, LogOut } from "lucide-react";
+import { GraduationCap, LogOut, X } from "lucide-react";
 
 const ROLE_LABEL: Record<Role, string> = {
-  PRINCIPAL: "Admin",
   ADMIN_STAFF: "Admin",
-  TEACHING_STAFF: "Admin",
-  NON_TEACHING_STAFF: "Admin",
 };
 
 function findActiveItem(pathname: string, items: NavItem[]): NavItem | null {
@@ -33,12 +30,16 @@ export function AdminSidebar({
   academicYear,
   academicYears,
   onAcademicYearChange,
+  mobileOpen = false,
+  onMobileClose,
 }: {
   role: Role;
   userName: string;
   academicYear: string;
   academicYears: string[];
   onAcademicYearChange: (year: string) => void;
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -47,11 +48,23 @@ export function AdminSidebar({
   const navItems = getNavItemsForRole(role);
   const activeItem = findActiveItem(pathname, navItems);
 
-  return (
-    <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-border bg-primary text-primary-foreground">
-      <div className="flex items-center gap-2 border-b border-primary-foreground/10 px-5 py-5">
-        <GraduationCap className="h-6 w-6 text-accent" />
-        <span className="font-display text-base font-semibold">School ERP</span>
+  const sidebarContent = (
+    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-primary text-primary-foreground">
+      <div className="flex items-center justify-between border-b border-primary-foreground/10 px-5 py-5">
+        <div className="flex items-center gap-2">
+          <GraduationCap className="h-6 w-6 text-accent" />
+          <span className="font-display text-base font-semibold">School ERP</span>
+        </div>
+        {onMobileClose && (
+          <button
+            type="button"
+            onClick={onMobileClose}
+            aria-label="Close navigation"
+            className="rounded-md p-1 text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground lg:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        )}
       </div>
 
       <div className="border-b border-primary-foreground/10 px-4 py-3">
@@ -80,6 +93,7 @@ export function AdminSidebar({
             <Link
               key={item.href}
               href={item.href}
+              onClick={onMobileClose}
               className={cn(
                 "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                 isActive
@@ -99,6 +113,7 @@ export function AdminSidebar({
         <p className="text-xs text-primary-foreground/60">{ROLE_LABEL[role]}</p>
         <button
           onClick={() => {
+            onMobileClose?.();
             logout();
             router.push("/login");
           }}
@@ -108,5 +123,26 @@ export function AdminSidebar({
         </button>
       </div>
     </aside>
+  );
+
+  return (
+    <>
+      <div className="hidden lg:flex lg:h-screen lg:shrink-0">{sidebarContent}</div>
+
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="fixed inset-0 bg-black/50"
+            onClick={onMobileClose}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 h-full">{sidebarContent}</div>
+        </div>
+      )}
+    </>
   );
 }

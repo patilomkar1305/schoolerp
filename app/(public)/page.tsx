@@ -46,25 +46,25 @@ export default function LandingPage() {
 
   return (
     <div>
-      <section className="relative">
+      <section className="relative min-h-[380px] sm:min-h-[420px] md:min-h-0">
         <ImageFrame
           src={heroImage}
           alt={heroTitle || "School hero banner"}
-          ratio="wide"
+          ratio="auto"
           fit="cover"
           priority
-          className="rounded-none"
+          className="absolute inset-0 h-full w-full rounded-none md:relative md:aspect-[21/9]"
         />
-        <div className="absolute inset-0 flex items-center bg-gradient-to-r from-primary/80 via-primary/40 to-transparent">
+        <div className="relative z-10 flex min-h-[380px] items-center bg-gradient-to-r from-primary/85 via-primary/55 to-primary/20 py-12 sm:min-h-[420px] md:absolute md:inset-0 md:min-h-0 md:via-primary/40 md:to-transparent md:py-0">
           <div className="container">
             <div className="max-w-xl text-primary-foreground">
-              <h1 className="font-display text-4xl font-bold leading-tight md:text-5xl">
+              <h1 className="font-display text-3xl font-bold leading-tight sm:text-4xl md:text-5xl">
                 {heroTitle}
               </h1>
-              <p className="mt-4 text-lg text-primary-foreground/90">
+              <p className="mt-3 text-base text-primary-foreground/90 sm:mt-4 sm:text-lg">
                 {heroSubtitle}
               </p>
-              <div className="mt-8 flex gap-4">
+              <div className="mt-6 flex flex-wrap gap-3 sm:mt-8 sm:gap-4">
                 <Button asChild size="lg" variant="accent">
                   <Link href="/contact">
                     Apply for Admission <ArrowRight className="ml-2 h-4 w-4" />
@@ -79,12 +79,12 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="container py-20">
-        <div className="grid items-center gap-12 md:grid-cols-2">
+      <section className="container py-12 md:py-20">
+        <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
           <ImageFrame src={welcomeImage} alt={welcomeHeading || "Welcome"} ratio="square" fit="cover" />
           <div>
             <span className="text-sm font-semibold uppercase tracking-wide text-accent">Welcome</span>
-            <h2 className="mt-2 font-display text-3xl font-bold text-primary">
+            <h2 className="mt-2 font-display text-2xl font-bold text-primary sm:text-3xl">
               {welcomeHeading}
             </h2>
             <div className="mt-4 whitespace-pre-line leading-relaxed text-muted-foreground">
@@ -94,11 +94,11 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="bg-secondary/40 py-20">
+      <section className="bg-secondary/40 py-12 md:py-20">
         <div className="container">
-          <div className="mb-10 text-center">
+          <div className="mb-8 text-center md:mb-10">
             <span className="text-sm font-semibold uppercase tracking-wide text-accent">Excellence</span>
-            <h2 className="mt-2 font-display text-3xl font-bold text-primary">Our Achievements</h2>
+            <h2 className="mt-2 font-display text-2xl font-bold text-primary sm:text-3xl">Our Achievements</h2>
           </div>
 
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -128,11 +128,11 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="container py-20">
-        <div className="mb-10 flex items-center justify-between">
+      <section className="container py-12 md:py-20">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 md:mb-10">
           <div>
             <span className="text-sm font-semibold uppercase tracking-wide text-accent">Stay Informed</span>
-            <h2 className="mt-2 font-display text-3xl font-bold text-primary">Latest Notices</h2>
+            <h2 className="mt-2 font-display text-2xl font-bold text-primary sm:text-3xl">Latest Notices</h2>
           </div>
           <Button asChild variant="outline">
             <Link href="/notices">

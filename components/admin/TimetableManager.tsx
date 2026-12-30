@@ -107,7 +107,7 @@ export function TimetableManager({
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full border-collapse text-sm">
+        <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-border bg-secondary/50 text-xs uppercase text-muted-foreground">
               <th className="w-16 border-r border-border px-3 py-3 text-left">Period</th>

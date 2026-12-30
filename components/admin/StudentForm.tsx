@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredAcademicYear } from "@/lib/api";
+import { academicYearOf } from "@/lib/academic-year";
 import { Gender } from "@/lib/enums";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,7 +76,8 @@ export function StudentForm({ student, onSuccess }: StudentFormProps) {
   async function onSubmit(values: FormValues) {
     setError(null);
     try {
-      const payload = { ...values, dateOfBirth: values.dateOfBirth };
+      const academicYear = getStoredAcademicYear(academicYearOf());
+      const payload = { ...values, academicYear, dateOfBirth: values.dateOfBirth };
       if (isEdit && student) {
         await apiFetch(`/api/admin/students/${student.id}`, {
           method: "PUT",
@@ -95,7 +97,7 @@ export function StudentForm({ student, onSuccess }: StudentFormProps) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="admissionNo">Admission No.</Label>
           <Input id="admissionNo" {...register("admissionNo")} disabled={isEdit} />
@@ -107,7 +109,7 @@ export function StudentForm({ student, onSuccess }: StudentFormProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="firstName">First Name</Label>
           <Input id="firstName" {...register("firstName")} />
@@ -120,7 +122,7 @@ export function StudentForm({ student, onSuccess }: StudentFormProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="gender">Gender</Label>
           <select id="gender" {...register("gender")} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
@@ -138,7 +140,7 @@ export function StudentForm({ student, onSuccess }: StudentFormProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="className">Class</Label>
           <select
@@ -185,7 +187,7 @@ export function StudentForm({ student, onSuccess }: StudentFormProps) {
         {errors.guardianName && <p className="mt-1 text-xs text-destructive">{errors.guardianName.message}</p>}
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="guardianPhone">Guardian Phone</Label>
           <Input id="guardianPhone" {...register("guardianPhone")} />

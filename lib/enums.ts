@@ -1,8 +1,5 @@
 export const Role = {
-  PRINCIPAL: "PRINCIPAL",
   ADMIN_STAFF: "ADMIN_STAFF",
-  TEACHING_STAFF: "TEACHING_STAFF",
-  NON_TEACHING_STAFF: "NON_TEACHING_STAFF",
 } as const;
 export type Role = (typeof Role)[keyof typeof Role];
 

@@ -88,16 +88,16 @@ export default function ContactPage() {
   const feeDetails = cmsText(cms, "admissions.feeDetails");
 
   return (
-    <div className="container py-16">
-      <div className="mb-12 text-center">
+    <div className="container py-10 md:py-16">
+      <div className="mb-8 text-center md:mb-12">
         <span className="text-sm font-semibold uppercase tracking-wide text-accent">Get In Touch</span>
-        <h1 className="mt-2 font-display text-3xl font-bold text-primary">Contact Us</h1>
+        <h1 className="mt-2 font-display text-2xl font-bold text-primary sm:text-3xl">Contact Us</h1>
         <p className="mt-2 text-muted-foreground">
           Reach us directly, or send an admission enquiry and we'll get back to you.
         </p>
       </div>
 
-      <div className="mx-auto grid max-w-5xl gap-10 lg:grid-cols-2">
+      <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-2 lg:gap-10">
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-3">
             <Card>

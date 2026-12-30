@@ -40,7 +40,8 @@ export function ExaminationsManager({ initialExaminations }: { initialExaminatio
   // class picker for a class/subject row gets its options from.
   const [classNames, setClassNames] = useState<string[]>([]);
   useEffect(() => {
-    apiFetch<{ divisions: { className: string }[] }>("/api/admin/classes")
+    const year = getStoredAcademicYear(academicYearOf());
+    apiFetch<{ divisions: { className: string }[] }>(`/api/admin/classes?year=${encodeURIComponent(year)}`)
       .then((res) => setClassNames(Array.from(new Set(res.divisions.map((d) => d.className)))))
       .catch(() => {});
   }, []);

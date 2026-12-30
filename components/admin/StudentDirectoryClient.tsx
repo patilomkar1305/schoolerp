@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredAcademicYear } from "@/lib/api";
+import { academicYearOf, academicYearOptions } from "@/lib/academic-year";
 import { Gender } from "@/lib/enums";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { StudentForm, type EditableStudent } from "@/components/admin/StudentForm";
-import { Plus, Pencil, UserX, UserCheck, Loader2 } from "lucide-react";
+import { Plus, Pencil, UserX, UserCheck, Loader2, Download } from "lucide-react";
 
 export interface StudentRow {
   id: string;
@@ -41,7 +42,9 @@ export function StudentDirectoryClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [migrateClass, setMigrateClass] = useState("");
   const [migrateSection, setMigrateSection] = useState("");
+  const [migrateToYear, setMigrateToYear] = useState(() => getStoredAcademicYear(academicYearOf()));
   const [migrating, setMigrating] = useState(false);
+  const [migrateError, setMigrateError] = useState<string | null>(null);
 
   function openCreate() {
     setEditingStudent(null);
@@ -85,11 +88,15 @@ export function StudentDirectoryClient({
   async function handleMigrate() {
     if (!migrateClass.trim() || !migrateSection.trim()) return;
     setMigrating(true);
+    setMigrateError(null);
     try {
+      const fromYear = getStoredAcademicYear(academicYearOf());
       await apiFetch("/api/admin/students/migrate", {
         method: "POST",
         body: JSON.stringify({
           studentIds: Array.from(selected),
+          fromYear,
+          toYear: migrateToYear,
           toClassName: migrateClass.trim(),
           toSection: migrateSection.trim(),
         }),
@@ -98,9 +105,31 @@ export function StudentDirectoryClient({
       setMigrateClass("");
       setMigrateSection("");
       onRefresh?.();
+    } catch (err) {
+      setMigrateError(err instanceof Error ? err.message : "Failed to migrate students.");
     } finally {
       setMigrating(false);
     }
+  }
+
+  function handleExportCsv() {
+    const headers = ["Admission No", "Roll No", "First Name", "Last Name", "Gender", "Class", "Section", "Guardian", "Phone", "Email"];
+    const escape = (v: string | null | undefined) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [
+      headers.join(","),
+      ...students.map((s) =>
+        [s.admissionNo, s.rollNo, s.firstName, s.lastName, s.gender, s.className, s.section, s.guardianName, s.guardianPhone, s.guardianEmail]
+          .map(escape)
+          .join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `students-${getStoredAcademicYear(academicYearOf())}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   const editableStudent: EditableStudent | null = editingStudent
@@ -124,29 +153,50 @@ export function StudentDirectoryClient({
   return (
     <div>
       {canEdit && (
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           {selected.size > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border p-2">
-              <span className="text-sm text-muted-foreground">{selected.size} selected — migrate to</span>
-              <Input value={migrateClass} onChange={(e) => setMigrateClass(e.target.value)} placeholder="Class" className="h-8 w-28 text-sm" />
-              <Input value={migrateSection} onChange={(e) => setMigrateSection(e.target.value)} placeholder="Division" className="h-8 w-28 text-sm" />
-              <Button type="button" size="sm" onClick={handleMigrate} disabled={migrating}>
-                {migrating ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
-                Migrate
-              </Button>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border p-2">
+                <span className="text-sm text-muted-foreground">{selected.size} selected — promote/move to</span>
+                <select
+                  value={migrateToYear}
+                  onChange={(e) => setMigrateToYear(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+                >
+                  {academicYearOptions().map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+                <Input value={migrateClass} onChange={(e) => setMigrateClass(e.target.value)} placeholder="Class" className="h-8 w-24 text-sm" />
+                <Input value={migrateSection} onChange={(e) => setMigrateSection(e.target.value)} placeholder="Division" className="h-8 w-24 text-sm" />
+                <Button type="button" size="sm" onClick={handleMigrate} disabled={migrating}>
+                  {migrating ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+                  Apply
+                </Button>
+              </div>
+              {migrateError && <p className="text-xs text-destructive">{migrateError}</p>}
             </div>
           ) : (
             <span />
           )}
-          <Button onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" /> New Student
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {students.length > 0 && (
+              <Button type="button" variant="outline" onClick={handleExportCsv}>
+                <Download className="mr-2 h-4 w-4" /> Export CSV
+              </Button>
+            )}
+            <Button onClick={openCreate}>
+              <Plus className="mr-2 h-4 w-4" /> New Student
+            </Button>
+          </div>
         </div>
       )}
 
       <Card>
-        <CardContent className="p-0">
-          <table className="w-full text-sm">
+        <CardContent className="overflow-x-auto p-0">
+          <table className="w-full min-w-[720px] text-sm">
             <thead className="border-b border-border bg-secondary/50 text-left text-xs uppercase text-muted-foreground">
               <tr>
                 {canEdit && (

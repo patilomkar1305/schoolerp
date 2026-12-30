@@ -25,10 +25,10 @@ export default function NoticesPage() {
   }, []);
 
   return (
-    <div className="container py-16">
-      <div className="mb-10 text-center">
+    <div className="container py-10 md:py-16">
+      <div className="mb-8 text-center md:mb-10">
         <span className="text-sm font-semibold uppercase tracking-wide text-accent">Announcements</span>
-        <h1 className="mt-2 font-display text-3xl font-bold text-primary">Notices</h1>
+        <h1 className="mt-2 font-display text-2xl font-bold text-primary sm:text-3xl">Notices</h1>
       </div>
 
       <div className="mx-auto max-w-3xl space-y-4">
@@ -39,11 +39,11 @@ export default function NoticesPage() {
             const attachment = resolveAssetUrl(notice.attachmentUrl);
             return (
               <Card key={notice.id}>
-                <CardContent className="flex items-start gap-4 p-5">
-                  <div className="rounded-md bg-secondary p-2">
+                <CardContent className="flex items-start gap-3 p-4 sm:gap-4 sm:p-5">
+                  <div className="shrink-0 rounded-md bg-secondary p-2">
                     <Bell className="h-5 w-5 text-primary" />
                   </div>
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <h3 className="font-medium text-primary">{notice.title}</h3>
                     <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{notice.content}</p>
                     <span className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">

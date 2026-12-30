@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -23,12 +23,21 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-// Fixed list — classes 1 through 10. No longer admin-managed.
-const CLASS_OPTIONS = Array.from({ length: 10 }, (_, i) => String(i + 1));
+const FALLBACK_CLASSES = Array.from({ length: 10 }, (_, i) => String(i + 1));
 
 export function AdmissionEnquiryForm() {
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [classOptions, setClassOptions] = useState<string[]>(FALLBACK_CLASSES);
+
+  useEffect(() => {
+    apiFetch<{ items: { className: string }[] }>("/api/public/classes")
+      .then((res) => {
+        const names = Array.from(new Set(res.items.map((c) => c.className)));
+        if (names.length > 0) setClassOptions(names);
+      })
+      .catch(() => {});
+  }, []);
 
   const {
     register,
@@ -69,7 +78,7 @@ export function AdmissionEnquiryForm() {
   }
 
   return (
-    <Card className="mx-auto max-w-lg">
+    <Card className="mx-auto w-full max-w-lg">
       <CardHeader>
         <CardTitle>Admission Enquiry</CardTitle>
       </CardHeader>
@@ -87,7 +96,7 @@ export function AdmissionEnquiryForm() {
             {errors.parentName && <p className="mt-1 text-xs text-destructive">{errors.parentName.message}</p>}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="phone">Phone</Label>
               <Input id="phone" type="tel" {...register("phone")} />
@@ -108,7 +117,7 @@ export function AdmissionEnquiryForm() {
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Select a class</option>
-              {CLASS_OPTIONS.map((c) => (
+              {classOptions.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>

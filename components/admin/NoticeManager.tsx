@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredAcademicYear } from "@/lib/api";
+import { academicYearOf } from "@/lib/academic-year";
 import { NoticeAudience } from "@/lib/enums";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,9 +35,10 @@ export function NoticeManager({ initialNotices }: { initialNotices: NoticeRow[] 
     setError(null);
     setCreating(true);
     try {
+      const academicYear = getStoredAcademicYear(academicYearOf());
       const res = await apiFetch<{ id: string }>("/api/admin/notices", {
         method: "POST",
-        body: JSON.stringify({ title, content, audience }),
+        body: JSON.stringify({ title, content, audience, academicYear }),
       });
       setNotices((prev) => [
         {

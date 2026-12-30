@@ -11,6 +11,8 @@ import {
   Newspaper,
   KeyRound,
   ListChecks,
+  Mail,
+  FileSpreadsheet,
   type LucideIcon,
 } from "lucide-react";
 import { Role } from "@/lib/enums";
@@ -30,10 +32,12 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Blog Posts", href: "/admin/blogs", icon: Newspaper, requiredPermission: "cms:manage" },
   { label: "Student Directory", href: "/admin/students", icon: Users, requiredPermission: "students:read" },
   { label: "Admissions", href: "/admin/admissions", icon: Inbox, requiredPermission: "admissions:manage" },
+  { label: "Messages", href: "/admin/messages", icon: Mail, requiredPermission: "admissions:manage" },
   { label: "Staff Directory", href: "/admin/staff-directory", icon: Users, requiredPermission: "users:manage" },
   { label: "Classes", href: "/admin/classes", icon: ListChecks, requiredPermission: "timetable:manage" },
   { label: "Examinations", href: "/admin/examinations", icon: ListChecks, requiredPermission: "timetable:manage" },
   { label: "Marks Entry", href: "/admin/marks", icon: ClipboardList, requiredPermission: "marks:read" },
+  { label: "Report Cards", href: "/admin/report-cards", icon: FileSpreadsheet, requiredPermission: "marks:read" },
   { label: "Timetable", href: "/admin/timetable", icon: CalendarClock, requiredPermission: "timetable:manage" },
   { label: "Notices", href: "/admin/notices", icon: Bell, requiredPermission: "notices:manage" },
   { label: "Certificates", href: "/admin/certificates", icon: Award, requiredPermission: "certificates:manage" },

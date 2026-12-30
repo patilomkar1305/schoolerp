@@ -2,17 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/client-auth";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredAcademicYear } from "@/lib/api";
+import { academicYearOf } from "@/lib/academic-year";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate } from "@/lib/utils";
-import { Users, Inbox, Bell, UserCog, ClipboardList } from "lucide-react";
+import { Users, Inbox, Bell, UserCog, ClipboardList, Mail } from "lucide-react";
 
 interface DashboardData {
+  academicYear?: string;
   stats: {
     studentCount: number;
     pendingEnquiries: number;
     publishedNotices: number;
     staffCount: number;
+    unreadMessages?: number;
   };
   recentNotices: { id: string; title: string; isPublished: boolean; createdAt: string }[];
   recentEnquiries: { id: string; studentName: string; appliedClass: string; createdAt: string }[];
@@ -21,9 +24,12 @@ interface DashboardData {
 export default function AdminDashboardPage() {
   const { user } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
+  const [year, setYear] = useState(() => academicYearOf());
 
   useEffect(() => {
-    apiFetch<DashboardData>("/api/admin/dashboard")
+    const selectedYear = getStoredAcademicYear(academicYearOf());
+    setYear(selectedYear);
+    apiFetch<DashboardData>(`/api/admin/dashboard?year=${encodeURIComponent(selectedYear)}`)
       .then(setData)
       .catch(() => {});
   }, []);
@@ -36,16 +42,19 @@ export default function AdminDashboardPage() {
         { label: "Pending Enquiries", value: data.stats.pendingEnquiries, icon: Inbox },
         { label: "Published Notices", value: data.stats.publishedNotices, icon: Bell },
         { label: "Staff Members", value: data.stats.staffCount, icon: UserCog },
+        { label: "Unread Messages", value: data.stats.unreadMessages ?? 0, icon: Mail },
       ]
     : [];
 
   return (
     <div>
       <h1 className="font-display text-2xl font-bold text-primary">Welcome back, {firstName}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Here's what's happening at your school today.</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Academic Year <span className="font-medium text-primary">{year}</span> — overview of your school.
+      </p>
 
       {statCards.length > 0 && (
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {statCards.map((card) => (
             <Card key={card.label}>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

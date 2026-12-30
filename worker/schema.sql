@@ -92,8 +92,23 @@ CREATE TABLE IF NOT EXISTS students (
 );
 CREATE INDEX IF NOT EXISTS idx_students_class_section ON students (className, section);
 
+CREATE TABLE IF NOT EXISTS student_enrollments (
+  id TEXT PRIMARY KEY,
+  studentId TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  academicYear TEXT NOT NULL DEFAULT '2026-27',
+  className TEXT NOT NULL,
+  section TEXT NOT NULL,
+  rollNo TEXT,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  createdAt TEXT NOT NULL DEFAULT (datetime('now')),
+  updatedAt TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (studentId, academicYear)
+);
+CREATE INDEX IF NOT EXISTS idx_enrollments_year_class ON student_enrollments (academicYear, className, section);
+
 CREATE TABLE IF NOT EXISTS admission_enquiries (
   id TEXT PRIMARY KEY,
+  academicYear TEXT NOT NULL DEFAULT '2026-27',
   studentName TEXT NOT NULL,
   parentName TEXT NOT NULL,
   phone TEXT NOT NULL,
@@ -160,6 +175,7 @@ CREATE INDEX IF NOT EXISTS idx_timetables_lookup ON timetables (academicYear, cl
 
 CREATE TABLE IF NOT EXISTS academic_calendar (
   id TEXT PRIMARY KEY,
+  academicYear TEXT NOT NULL DEFAULT '2026-27',
   title TEXT NOT NULL,
   description TEXT,
   startDate TEXT NOT NULL,
@@ -171,6 +187,7 @@ CREATE TABLE IF NOT EXISTS academic_calendar (
 
 CREATE TABLE IF NOT EXISTS notices (
   id TEXT PRIMARY KEY,
+  academicYear TEXT NOT NULL DEFAULT '2026-27',
   title TEXT NOT NULL,
   content TEXT NOT NULL,
   audience TEXT NOT NULL DEFAULT 'ALL',
@@ -239,6 +256,7 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 CREATE TABLE IF NOT EXISTS issued_certificates (
   id TEXT PRIMARY KEY,
   studentId TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  academicYear TEXT NOT NULL DEFAULT '2026-27',
   type TEXT NOT NULL,
   certificateNo TEXT NOT NULL UNIQUE,
   issuedDate TEXT NOT NULL DEFAULT (datetime('now')),

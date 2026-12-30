@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch, type CmsEntry } from "@/lib/api";
+import { apiFetch, getStoredAcademicYear, type CmsEntry } from "@/lib/api";
+import { academicYearOf } from "@/lib/academic-year";
 import { CmsTextField } from "@/components/admin/CmsTextField";
 import { CmsImageField } from "@/components/admin/CmsImageField";
 import { CmsJsonArrayEditor } from "@/components/admin/CmsJsonArrayEditor";
@@ -23,9 +24,10 @@ export default function AdminCmsPage() {
   const [calendarEvents, setCalendarEvents] = useState<CalendarEventItem[]>([]);
 
   useEffect(() => {
+    const year = getStoredAcademicYear(academicYearOf());
     Promise.all([
       apiFetch<{ items: CmsEntry[] }>("/api/public/cms"),
-      apiFetch<{ items: CalendarEventItem[] }>("/api/public/calendar"),
+      apiFetch<{ items: CalendarEventItem[] }>(`/api/public/calendar?year=${encodeURIComponent(year)}`),
     ])
       .then(([cmsRes, calRes]) => {
         setAllCms(cmsRes.items);

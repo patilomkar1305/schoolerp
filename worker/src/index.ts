@@ -6,8 +6,14 @@ import { storageRoutes } from "./routes/storage";
 import { publicRoutes } from "./routes/public";
 import { adminCoreRoutes } from "./routes/admin-core";
 import { adminAcademicsRoutes } from "./routes/admin-academics";
+import { ensureAcademicYearSchema } from "./lib/schema";
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
+
+app.use("/api/*", async (c, next) => {
+  await ensureAcademicYearSchema(c.env.DB);
+  await next();
+});
 
 app.use(
   "/api/*",

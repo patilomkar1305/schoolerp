@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredAcademicYear } from "@/lib/api";
+import { academicYearOf } from "@/lib/academic-year";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,9 +34,11 @@ export function CalendarEventManager({ initialEvents }: { initialEvents: Calenda
     try {
       const sDate = new Date(startDate).toISOString();
       const eDate = new Date(endDate || startDate).toISOString();
+      const academicYear = getStoredAcademicYear(academicYearOf());
       const event = await apiFetch<{ id: string }>("/api/admin/calendar", {
         method: "POST",
         body: JSON.stringify({
+          academicYear,
           title,
           startDate: sDate,
           endDate: eDate,

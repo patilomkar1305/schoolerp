@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Bindings, Variables } from "../types";
 import { authMiddleware } from "../lib/auth";
+import { currentAcademicYear } from "../lib/schema";
 import { computeGrade, createId } from "../lib/utils";
 
 export const adminAcademicsRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -246,12 +247,20 @@ adminAcademicsRoutes.delete("/classes/subject-teacher/:id", async (c) => {
 
 // ---- EXAMINATIONS & MARKS ----
 adminAcademicsRoutes.get("/examinations", async (c) => {
-  const year = c.req.query("year") || "2026-27";
+  const year = c.req.query("year") || currentAcademicYear();
   const [examsRes, subjectsRes] = await Promise.all([
     c.env.DB.prepare("SELECT * FROM examinations WHERE academicYear = ? ORDER BY createdAt DESC")
       .bind(year)
       .all(),
-    c.env.DB.prepare("SELECT * FROM examination_subjects ORDER BY className ASC, subjectName ASC").all(),
+    c.env.DB.prepare(
+      `SELECT es.*
+       FROM examination_subjects es
+       JOIN examinations e ON e.id = es.examinationId
+       WHERE e.academicYear = ?
+       ORDER BY es.className ASC, es.subjectName ASC`
+    )
+      .bind(year)
+      .all(),
   ]);
 
   const exams = examsRes.results.map((exam) => ({
@@ -345,6 +354,11 @@ adminAcademicsRoutes.get("/marks", async (c) => {
 
   if (!examinationId) return c.json({ options: [], students: [], selectedSubject: null });
 
+  const exam = await c.env.DB.prepare("SELECT id, academicYear FROM examinations WHERE id = ? LIMIT 1")
+    .bind(examinationId)
+    .first<{ id: string; academicYear: string }>();
+  if (!exam) return c.json({ options: [], students: [], selectedSubject: null });
+
   const [divisions, examSubjects] = await Promise.all([
     c.env.DB.prepare("SELECT * FROM class_divisions ORDER BY className ASC, section ASC").all(),
     c.env.DB.prepare("SELECT * FROM examination_subjects WHERE examinationId = ? ORDER BY subjectName ASC")
@@ -367,9 +381,13 @@ adminAcademicsRoutes.get("/marks", async (c) => {
     if (selectedSubject) {
       const [stuRes, marksRes] = await Promise.all([
         c.env.DB.prepare(
-          "SELECT * FROM students WHERE className = ? AND section = ? AND isActive = 1 ORDER BY rollNo ASC"
+          `SELECT s.*, se.className as className, se.section as section, se.rollNo as rollNo
+           FROM student_enrollments se
+           JOIN students s ON s.id = se.studentId
+           WHERE se.academicYear = ? AND se.className = ? AND se.section = ? AND s.isActive = 1
+           ORDER BY se.rollNo ASC, s.firstName ASC`
         )
-          .bind(className, section)
+          .bind(exam.academicYear, className, section)
           .all(),
         c.env.DB.prepare("SELECT * FROM marks WHERE examinationSubjectId = ?").bind(examSubjectId).all(),
       ]);
@@ -385,12 +403,41 @@ adminAcademicsRoutes.get("/marks", async (c) => {
 
 adminAcademicsRoutes.post("/marks/bulk", async (c) => {
   const body = await c.req.json().catch(() => null);
-  const entries = Array.isArray(body?.entries) ? body.entries : [];
-  const user = c.get("user");
+  const schema = z.object({
+    entries: z
+      .array(
+        z.object({
+          studentId: z.string().min(1),
+          examinationSubjectId: z.string().min(1),
+          marksObtained: z.coerce.number().min(0),
+          maxMarks: z.coerce.number().positive(),
+          remarks: z.string().optional().nullable(),
+        })
+      )
+      .min(1, "No mark entries provided."),
+  });
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid marks payload." }, 400);
+  }
 
-  for (const e of entries) {
-    const grade = computeGrade(Number(e.marksObtained), Number(e.maxMarks));
-    await c.env.DB.prepare(
+  const entries = parsed.data.entries;
+  const user = c.get("user");
+  const subjectId = entries[0].examinationSubjectId;
+  const subjectRow = await c.env.DB.prepare(
+    "SELECT maxMarks FROM examination_subjects WHERE id = ? LIMIT 1"
+  )
+    .bind(subjectId)
+    .first<{ maxMarks: number }>();
+
+  const maxAllowed = subjectRow?.maxMarks ?? entries[0].maxMarks;
+  if (entries.some((e) => e.marksObtained > maxAllowed)) {
+    return c.json({ error: `Marks cannot exceed maximum of ${maxAllowed}.` }, 400);
+  }
+
+  const stmts = entries.map((e) => {
+    const grade = computeGrade(e.marksObtained, maxAllowed);
+    return c.env.DB.prepare(
       `INSERT INTO marks (id, studentId, examinationSubjectId, marksObtained, grade, remarks, enteredById)
        VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(studentId, examinationSubjectId) DO UPDATE
@@ -399,12 +446,98 @@ adminAcademicsRoutes.post("/marks/bulk", async (c) => {
            remarks = excluded.remarks,
            enteredById = excluded.enteredById,
            updatedAt = datetime('now')`
-    )
-      .bind(createId("mrk"), e.studentId, e.examinationSubjectId, Number(e.marksObtained), grade, e.remarks ?? null, user.id)
-      .run();
+    ).bind(createId("mrk"), e.studentId, e.examinationSubjectId, e.marksObtained, grade, e.remarks ?? null, user.id);
+  });
+
+  await c.env.DB.batch(stmts);
+  return c.json({ ok: true });
+});
+
+adminAcademicsRoutes.get("/report-cards", async (c) => {
+  const examinationId = c.req.query("examinationId");
+  const className = c.req.query("className");
+  const section = c.req.query("section");
+  if (!examinationId || !className || !section) {
+    return c.json({ examination: null, subjects: [], rows: [] });
   }
 
-  return c.json({ ok: true });
+  const exam = await c.env.DB.prepare("SELECT id, name, academicYear FROM examinations WHERE id = ? LIMIT 1")
+    .bind(examinationId)
+    .first<{ id: string; name: string; academicYear: string }>();
+  if (!exam) return c.json({ error: "Examination not found." }, 404);
+
+  const [subjectsRes, studentsRes, marksRes] = await Promise.all([
+    c.env.DB.prepare(
+      `SELECT id, subjectName, maxMarks, passMarks
+       FROM examination_subjects
+       WHERE examinationId = ? AND className = ?
+       ORDER BY subjectName ASC`
+    )
+      .bind(examinationId, className)
+      .all<{ id: string; subjectName: string; maxMarks: number; passMarks: number }>(),
+    c.env.DB.prepare(
+      `SELECT s.id, s.admissionNo, s.firstName, s.lastName, s.guardianName, s.dateOfBirth,
+              se.rollNo, se.className, se.section
+       FROM student_enrollments se
+       JOIN students s ON s.id = se.studentId
+       WHERE se.academicYear = ? AND se.className = ? AND se.section = ? AND s.isActive = 1
+       ORDER BY se.rollNo ASC, s.firstName ASC`
+    )
+      .bind(exam.academicYear, className, section)
+      .all<{
+        id: string;
+        admissionNo: string;
+        firstName: string;
+        lastName: string;
+        guardianName: string;
+        dateOfBirth: string;
+        rollNo: string | null;
+        className: string;
+        section: string;
+      }>(),
+    c.env.DB.prepare(
+      `SELECT m.studentId, m.examinationSubjectId, m.marksObtained, m.grade
+       FROM marks m
+       JOIN examination_subjects es ON es.id = m.examinationSubjectId
+       WHERE es.examinationId = ? AND es.className = ?`
+    )
+      .bind(examinationId, className)
+      .all<{ studentId: string; examinationSubjectId: string; marksObtained: number; grade: string | null }>(),
+  ]);
+
+  const subjects = subjectsRes.results;
+  const rows = studentsRes.results.map((stu) => {
+    const subjectMarks = subjects.map((sub) => {
+      const m = marksRes.results.find((mk) => mk.studentId === stu.id && mk.examinationSubjectId === sub.id);
+      return {
+        subjectId: sub.id,
+        subjectName: sub.subjectName,
+        maxMarks: sub.maxMarks,
+        passMarks: sub.passMarks,
+        marksObtained: m ? Number(m.marksObtained) : null,
+        grade: m?.grade ?? null,
+        passed: m ? Number(m.marksObtained) >= sub.passMarks : null,
+      };
+    });
+
+    const entered = subjectMarks.filter((sm) => sm.marksObtained !== null);
+    const totalObtained = entered.reduce((sum, sm) => sum + (sm.marksObtained ?? 0), 0);
+    const totalMax = entered.reduce((sum, sm) => sum + sm.maxMarks, 0);
+    const percentage = totalMax > 0 ? Math.round((totalObtained / totalMax) * 1000) / 10 : 0;
+    const allPassed = entered.length === subjects.length && subjects.length > 0 && entered.every((sm) => sm.passed);
+
+    return {
+      student: stu,
+      subjectMarks,
+      totalObtained,
+      totalMax,
+      percentage,
+      overallGrade: totalMax > 0 ? computeGrade(totalObtained, totalMax) : "—",
+      resultStatus: entered.length === 0 ? "PENDING" : allPassed ? "PASS" : "FAIL",
+    };
+  });
+
+  return c.json({ examination: exam, subjects, rows });
 });
 
 // ---- TIMETABLE & CALENDAR ----
@@ -447,6 +580,17 @@ adminAcademicsRoutes.post("/timetable", async (c) => {
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid slot" }, 400);
 
   const d = parsed.data;
+  const conflict = await c.env.DB.prepare(
+    `SELECT id FROM timetables
+     WHERE academicYear = ? AND className = ? AND section = ? AND dayOfWeek = ? AND periodNumber = ?
+     LIMIT 1`
+  )
+    .bind(d.academicYear, d.className, d.section, d.dayOfWeek, d.periodNumber)
+    .first();
+  if (conflict) {
+    return c.json({ error: `Period ${d.periodNumber} on this day is already assigned.` }, 400);
+  }
+
   const id = createId("tt");
   await c.env.DB.prepare(
     `INSERT INTO timetables (id, className, section, academicYear, dayOfWeek, periodNumber, subjectName, staffProfileId, startTime, endTime)
@@ -499,16 +643,27 @@ adminAcademicsRoutes.put("/timetable/:id", async (c) => {
   return c.json({ ok: true });
 });
 
+adminAcademicsRoutes.get("/calendar", async (c) => {
+  const year = c.req.query("year") || currentAcademicYear();
+  const { results } = await c.env.DB.prepare(
+    "SELECT * FROM academic_calendar WHERE academicYear = ? ORDER BY startDate ASC"
+  )
+    .bind(year)
+    .all();
+  return c.json({ items: results.map((r) => ({ ...r, isHoliday: Boolean(r.isHoliday) })) });
+});
+
 adminAcademicsRoutes.post("/calendar", async (c) => {
   const body = await c.req.json().catch(() => null);
-  const { title, description, startDate, endDate, isHoliday = false } = body || {};
+  const { title, description, startDate, endDate, isHoliday = false, academicYear } = body || {};
   if (!title || !startDate || !endDate) return c.json({ error: "Title and dates are required." }, 400);
+  const year = typeof academicYear === "string" && /^\d{4}-\d{2}$/.test(academicYear) ? academicYear : currentAcademicYear();
 
   const id = createId("cal");
   await c.env.DB.prepare(
-    "INSERT INTO academic_calendar (id, title, description, startDate, endDate, isHoliday) VALUES (?, ?, ?, ?, ?, ?)"
+    "INSERT INTO academic_calendar (id, academicYear, title, description, startDate, endDate, isHoliday) VALUES (?, ?, ?, ?, ?, ?, ?)"
   )
-    .bind(id, title, description || null, startDate, endDate, isHoliday ? 1 : 0)
+    .bind(id, year, title, description || null, startDate, endDate, isHoliday ? 1 : 0)
     .run();
   return c.json({ id }, 201);
 });
@@ -587,9 +742,20 @@ adminAcademicsRoutes.delete("/certificates/templates/:type", async (c) => {
 adminAcademicsRoutes.get("/certificates/context/:studentId", async (c) => {
   const studentId = c.req.param("studentId");
   const type = z.enum(["BONAFIDE", "TRANSFER", "CHARACTER"]).parse(c.req.query("type") || "BONAFIDE");
+  const year = c.req.query("year") || currentAcademicYear();
 
   const [student, schoolName, schoolAddress, templateRow] = await Promise.all([
-    c.env.DB.prepare("SELECT * FROM students WHERE id = ? LIMIT 1").bind(studentId).first(),
+    c.env.DB.prepare(
+      `SELECT s.*,
+              COALESCE(se.className, s.className) as className,
+              COALESCE(se.section, s.section) as section,
+              COALESCE(se.rollNo, s.rollNo) as rollNo
+       FROM students s
+       LEFT JOIN student_enrollments se ON se.studentId = s.id AND se.academicYear = ?
+       WHERE s.id = ? LIMIT 1`
+    )
+      .bind(year, studentId)
+      .first(),
     c.env.DB.prepare("SELECT textValue FROM cms_content WHERE key = 'org.schoolName' LIMIT 1").first<{ textValue: string | null }>(),
     c.env.DB.prepare("SELECT textValue FROM cms_content WHERE key = 'org.address' LIMIT 1").first<{ textValue: string | null }>(),
     c.env.DB.prepare("SELECT imageUrl FROM cms_content WHERE key = ? LIMIT 1")
@@ -613,6 +779,7 @@ adminAcademicsRoutes.post("/certificates/issue", async (c) => {
   const type = z.enum(["BONAFIDE", "TRANSFER", "CHARACTER"]).parse(formData.get("type"));
   const certificateNo = String(formData.get("certificateNo") || "");
   const dataSnapshot = String(formData.get("dataSnapshot") || "{}");
+  const academicYear = String(formData.get("academicYear") || currentAcademicYear());
   const file = formData.get("file") as File | null;
 
   if (!studentId || !certificateNo || !file) {
@@ -628,10 +795,10 @@ adminAcademicsRoutes.post("/certificates/issue", async (c) => {
   const id = createId("cert");
 
   await c.env.DB.prepare(
-    `INSERT INTO issued_certificates (id, studentId, type, certificateNo, pdfUrl, dataSnapshot, issuedById)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO issued_certificates (id, studentId, academicYear, type, certificateNo, pdfUrl, dataSnapshot, issuedById)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(id, studentId, type, certificateNo, pdfUrl, dataSnapshot, user.id)
+    .bind(id, studentId, academicYear, type, certificateNo, pdfUrl, dataSnapshot, user.id)
     .run();
 
   return c.json({ id, pdfUrl, certificateNo }, 201);

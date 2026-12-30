@@ -63,13 +63,13 @@ export function PublicTimetableViewer({ classSections }: { classSections: { clas
 
   return (
     <div>
-      <div className="flex flex-wrap items-end gap-3">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="w-full sm:w-auto">
           <label className="mb-1 block text-sm font-medium text-primary">Class</label>
           <select
             value={className}
             onChange={(e) => handleClassChange(e.target.value)}
-            className="h-10 w-40 rounded-md border border-input bg-background px-3 text-sm"
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-40"
           >
             {classes.map((c) => (
               <option key={c} value={c}>
@@ -78,7 +78,7 @@ export function PublicTimetableViewer({ classSections }: { classSections: { clas
             ))}
           </select>
         </div>
-        <div>
+        <div className="w-full sm:w-auto">
           <label className="mb-1 block text-sm font-medium text-primary">Division</label>
           <select
             value={section}
@@ -86,7 +86,7 @@ export function PublicTimetableViewer({ classSections }: { classSections: { clas
               setSection(e.target.value);
               setSlots(null);
             }}
-            className="h-10 w-40 rounded-md border border-input bg-background px-3 text-sm"
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-40"
           >
             {sections.map((s) => (
               <option key={s} value={s}>
@@ -98,7 +98,7 @@ export function PublicTimetableViewer({ classSections }: { classSections: { clas
         <button
           onClick={handleLoad}
           disabled={loading || !className || !section}
-          className="flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60 sm:w-auto"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
           Load Timetable
@@ -107,7 +107,7 @@ export function PublicTimetableViewer({ classSections }: { classSections: { clas
 
       {slots && (
         <div className="mt-6 overflow-x-auto rounded-lg border border-border">
-          <table className="w-full border-collapse text-sm">
+          <table className="w-full min-w-[600px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-border bg-secondary/50 text-xs uppercase text-muted-foreground">
                 <th className="w-16 border-r border-border px-3 py-3 text-left">Period</th>

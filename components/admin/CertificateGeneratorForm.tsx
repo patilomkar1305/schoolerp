@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import { pdf } from "@react-pdf/renderer";
 import { CertificateType } from "@/lib/enums";
-import { apiFetch, resolveAssetUrl } from "@/lib/api";
+import { apiFetch, getStoredAcademicYear, resolveAssetUrl } from "@/lib/api";
+import { academicYearOf } from "@/lib/academic-year";
 import { formatDate } from "@/lib/utils";
 import { CertificateDocument, type CertificateData } from "@/components/certificates/CertificateTemplates";
 import { Button } from "@/components/ui/button";
@@ -54,8 +55,9 @@ export function CertificateGeneratorForm() {
     }
     debounceRef.current = setTimeout(async () => {
       try {
+        const year = getStoredAcademicYear(academicYearOf());
         const res = await apiFetch<{ items: StudentResult[] }>(
-          `/api/admin/students/search?q=${encodeURIComponent(query)}`
+          `/api/admin/students/search?q=${encodeURIComponent(query)}&year=${encodeURIComponent(year)}`
         );
         setResults(res.items);
       } catch {
@@ -66,6 +68,7 @@ export function CertificateGeneratorForm() {
 
   async function buildPdfBlob(certificateNo: string): Promise<{ blob: Blob; data: CertificateData }> {
     if (!selectedStudent) throw new Error("Select a student first.");
+    const year = getStoredAcademicYear(academicYearOf());
     const ctx = await apiFetch<{
       student: {
         firstName: string;
@@ -80,7 +83,7 @@ export function CertificateGeneratorForm() {
       schoolName: string;
       schoolAddress: string;
       templateUrl: string | null;
-    }>(`/api/admin/certificates/context/${selectedStudent.id}?type=${certType}`);
+    }>(`/api/admin/certificates/context/${selectedStudent.id}?type=${certType}&year=${encodeURIComponent(year)}`);
 
     let templateDataUrl: string | null = null;
     const resolvedTemplate = resolveAssetUrl(ctx.templateUrl);

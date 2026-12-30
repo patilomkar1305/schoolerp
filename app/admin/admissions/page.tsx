@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredAcademicYear } from "@/lib/api";
+import { academicYearOf } from "@/lib/academic-year";
 import { AdmissionStatus } from "@/lib/enums";
 import { AdmissionsTable } from "@/components/admin/AdmissionsTable";
 
@@ -29,7 +30,8 @@ function AdmissionsContent() {
   const [enquiries, setEnquiries] = useState<EnquiryRow[]>([]);
 
   useEffect(() => {
-    apiFetch<{ items: EnquiryRow[] }>("/api/admin/admissions")
+    const year = getStoredAcademicYear(academicYearOf());
+    apiFetch<{ items: EnquiryRow[] }>(`/api/admin/admissions?year=${encodeURIComponent(year)}`)
       .then((res) => setEnquiries(res.items))
       .catch(() => {});
   }, []);

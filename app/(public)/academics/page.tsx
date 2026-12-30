@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiFetch, cmsJson, cmsText, type CmsEntry } from "@/lib/api";
+import { academicYearOf } from "@/lib/academic-year";
 import { formatDate } from "@/lib/utils";
 import { CalendarDays } from "lucide-react";
 
@@ -27,10 +28,11 @@ export default function AcademicsPage() {
   const [examSchedule, setExamSchedule] = useState<ExamScheduleRow[]>([]);
 
   useEffect(() => {
+    const year = encodeURIComponent(academicYearOf());
     Promise.all([
       apiFetch<{ items: CmsEntry[] }>("/api/public/cms?section=academics"),
-      apiFetch<{ items: CalendarEvent[] }>("/api/public/calendar"),
-      apiFetch<{ items: ExamScheduleRow[] }>("/api/public/exam-schedule"),
+      apiFetch<{ items: CalendarEvent[] }>(`/api/public/calendar?year=${year}`),
+      apiFetch<{ items: ExamScheduleRow[] }>(`/api/public/exam-schedule?year=${year}`),
     ])
       .then(([cmsRes, calRes, examRes]) => {
         setContent(cmsRes.items);
@@ -59,13 +61,13 @@ export default function AcademicsPage() {
   }
 
   return (
-    <div className="container py-16">
-      <div className="mb-12 text-center">
+    <div className="container py-10 md:py-16">
+      <div className="mb-8 text-center md:mb-12">
         <span className="text-sm font-semibold uppercase tracking-wide text-accent">Curriculum</span>
-        <h1 className="mt-2 font-display text-3xl font-bold text-primary">Academics</h1>
+        <h1 className="mt-2 font-display text-2xl font-bold text-primary sm:text-3xl">Academics</h1>
       </div>
 
-      <div className="mx-auto mb-16 max-w-3xl whitespace-pre-line text-center leading-relaxed text-muted-foreground">
+      <div className="mx-auto mb-12 max-w-3xl whitespace-pre-line text-center leading-relaxed text-muted-foreground md:mb-16">
         {overview}
       </div>
 
@@ -100,30 +102,32 @@ export default function AcademicsPage() {
                 <h3 className="text-lg font-semibold text-primary">Class {className}</h3>
                 <div className="mt-3 grid gap-6 sm:grid-cols-2">
                   {[...byExam.entries()].map(([examName, rows]) => (
-                    <div key={examName} className="rounded-lg border border-border">
+                    <div key={examName} className="min-w-0 overflow-hidden rounded-lg border border-border">
                       <div className="border-b border-border bg-secondary/50 px-4 py-2 text-sm font-medium text-primary">
                         {examName}
                       </div>
-                      <table className="w-full text-sm">
-                        <thead className="text-left text-xs uppercase text-muted-foreground">
-                          <tr>
-                            <th className="px-4 py-2">Subject</th>
-                            <th className="px-4 py-2">Date</th>
-                            <th className="px-4 py-2">Max Marks</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {rows.map((r, i) => (
-                            <tr key={i} className="border-t border-border">
-                              <td className="px-4 py-2">{r.subjectName}</td>
-                              <td className="px-4 py-2">
-                                {r.examDate ? new Date(r.examDate).toLocaleDateString() : "TBD"}
-                              </td>
-                              <td className="px-4 py-2">{r.maxMarks}</td>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="text-left text-xs uppercase text-muted-foreground">
+                            <tr>
+                              <th className="px-4 py-2">Subject</th>
+                              <th className="px-4 py-2">Date</th>
+                              <th className="px-4 py-2">Max Marks</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody>
+                            {rows.map((r, i) => (
+                              <tr key={i} className="border-t border-border">
+                                <td className="px-4 py-2">{r.subjectName}</td>
+                                <td className="whitespace-nowrap px-4 py-2">
+                                  {r.examDate ? new Date(r.examDate).toLocaleDateString() : "TBD"}
+                                </td>
+                                <td className="px-4 py-2">{r.maxMarks}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
                   ))}
                 </div>

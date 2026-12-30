@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Bindings, Variables } from "../types";
 import { createId } from "../lib/utils";
+import { currentAcademicYear } from "../lib/schema";
 
 export const publicRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
@@ -52,7 +53,7 @@ publicRoutes.get("/notices", async (c) => {
     `SELECT n.*, u.name as postedByName
      FROM notices n
      LEFT JOIN users u ON u.id = n.postedById
-     WHERE n.isPublished = 1
+     WHERE n.isPublished = 1 AND n.audience != 'STAFF'
      ORDER BY COALESCE(n.publishedAt, n.createdAt) DESC
      LIMIT ?`
   )
@@ -99,19 +100,26 @@ publicRoutes.get("/gallery", async (c) => {
 });
 
 publicRoutes.get("/calendar", async (c) => {
+  const year = c.req.query("year") || currentAcademicYear();
   const { results } = await c.env.DB.prepare(
-    "SELECT * FROM academic_calendar ORDER BY startDate ASC"
-  ).all();
+    "SELECT * FROM academic_calendar WHERE academicYear = ? ORDER BY startDate ASC"
+  )
+    .bind(year)
+    .all();
   return c.json({ items: results.map((r) => ({ ...r, isHoliday: Boolean(r.isHoliday) })) });
 });
 
 publicRoutes.get("/exam-schedule", async (c) => {
+  const year = c.req.query("year") || currentAcademicYear();
   const { results } = await c.env.DB.prepare(
-    `SELECT es.className, es.subjectName, es.examDate, es.maxMarks, e.name as examinationName
+    `SELECT es.className, es.subjectName, es.examDate, es.maxMarks, e.name as examinationName, e.academicYear
      FROM examination_subjects es
      JOIN examinations e ON e.id = es.examinationId
+     WHERE e.academicYear = ?
      ORDER BY es.className ASC, e.createdAt DESC, es.examDate ASC`
-  ).all();
+  )
+    .bind(year)
+    .all();
   return c.json({ items: results });
 });
 
@@ -159,11 +167,12 @@ publicRoutes.post("/admissions", async (c) => {
   }
   const id = createId("enq");
   const d = parsed.data;
+  const year = currentAcademicYear();
   await c.env.DB.prepare(
-    `INSERT INTO admission_enquiries (id, studentName, parentName, phone, email, appliedClass, message)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO admission_enquiries (id, academicYear, studentName, parentName, phone, email, appliedClass, message)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(id, d.studentName, d.parentName, d.phone, d.email || null, d.appliedClass, d.message || null)
+    .bind(id, year, d.studentName, d.parentName, d.phone, d.email || null, d.appliedClass, d.message || null)
     .run();
   return c.json({ id }, 201);
 });

@@ -31,9 +31,6 @@ const PERMISSIONS: Record<Role, Permission[]> = {
     "timetable:manage",
     "users:manage",
   ],
-  PRINCIPAL: [],
-  TEACHING_STAFF: [],
-  NON_TEACHING_STAFF: [],
 };
 
 export function can(role: Role, permission: Permission): boolean {
@@ -51,9 +48,6 @@ export function assertPermission(role: Role, permission: Permission): void {
 /** Routes each role is allowed to enter, checked by middleware.ts */
 export const ROLE_ROUTE_PREFIXES: Record<Role, string[]> = {
   ADMIN_STAFF: ["/admin"],
-  PRINCIPAL: [],
-  TEACHING_STAFF: [],
-  NON_TEACHING_STAFF: [],
 };
 
 export function isRouteAllowedForRole(role: Role, pathname: string): boolean {
@@ -64,7 +58,4 @@ export function isRouteAllowedForRole(role: Role, pathname: string): boolean {
 /** Default landing page per role after login */
 export const ROLE_HOME: Record<Role, string> = {
   ADMIN_STAFF: "/admin/dashboard",
-  PRINCIPAL: "/login",
-  TEACHING_STAFF: "/login",
-  NON_TEACHING_STAFF: "/login",
 };

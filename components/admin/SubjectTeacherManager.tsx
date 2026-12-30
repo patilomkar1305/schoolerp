@@ -76,7 +76,7 @@ export function SubjectTeacherManager({
           value={classKey}
           onChange={(e) => setClassKey(e.target.value)}
           required
-          className="h-10 w-40 rounded-md border border-input bg-background px-3 text-sm"
+          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-40"
         >
           <option value="">Class – Division</option>
           {classSections.map((cs) => (
@@ -92,7 +92,7 @@ export function SubjectTeacherManager({
           list="known-subjects"
           placeholder="Subject (e.g. Mathematics)"
           required
-          className="w-56"
+          className="w-full sm:w-56"
         />
         <datalist id="known-subjects">
           {knownSubjects.map((s) => (
@@ -104,7 +104,7 @@ export function SubjectTeacherManager({
           value={staffProfileId}
           onChange={(e) => setStaffProfileId(e.target.value)}
           required
-          className="h-10 w-56 rounded-md border border-input bg-background px-3 text-sm"
+          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-56"
         >
           <option value="">Select teacher</option>
           {teachingStaff.map((t) => (
@@ -126,8 +126,8 @@ export function SubjectTeacherManager({
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      <div className="overflow-hidden rounded-lg border border-border">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto rounded-lg border border-border">
+        <table className="w-full min-w-[560px] text-sm">
           <thead className="border-b border-border bg-secondary/50 text-left text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Class</th>

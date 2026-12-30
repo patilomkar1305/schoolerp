@@ -77,6 +77,16 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
   if (!user) {
     return c.json({ error: "Unauthorized" }, 401);
   }
-  c.set("user", user);
+  const dbUser = await c.env.DB.prepare(
+    "SELECT id, name, email, role, isActive, deletedAt FROM users WHERE id = ? LIMIT 1"
+  )
+    .bind(user.id)
+    .first<{ id: string; name: string; email: string; role: string; isActive: number; deletedAt: string | null }>();
+
+  if (!dbUser || !dbUser.isActive || dbUser.deletedAt || dbUser.role !== "ADMIN_STAFF") {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+
+  c.set("user", { id: dbUser.id, name: dbUser.name, email: dbUser.email, role: "ADMIN_STAFF" });
   await next();
 };

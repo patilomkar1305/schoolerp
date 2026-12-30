@@ -30,8 +30,8 @@ export function SiteFooter() {
   const quickLinks = cmsJson<{ label: string; href: string }>(items, "footer.quickLinks");
 
   return (
-    <footer className="mt-24 border-t border-border bg-primary text-primary-foreground">
-      <div className="container grid gap-10 py-14 md:grid-cols-4">
+    <footer className="mt-14 border-t border-border bg-primary text-primary-foreground md:mt-24">
+      <div className="container grid gap-8 py-10 sm:grid-cols-2 md:grid-cols-4 md:gap-10 md:py-14">
         <div>
           <h3 className="font-display text-lg font-semibold">{schoolName}</h3>
           <div className="mt-4 space-y-2 text-sm text-primary-foreground/80">

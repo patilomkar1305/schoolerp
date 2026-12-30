@@ -66,12 +66,12 @@ export function AdmissionsTable({
 
   return (
     <div>
-      <div className="mb-4 flex gap-1 rounded-lg bg-secondary p-1" style={{ width: "fit-content" }}>
+      <div className="mb-4 inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-secondary p-1">
         {FILTER_TABS.map((tab) => (
           <Link
             key={tab.value}
             href={`/admin/admissions?status=${tab.value}`}
-            className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors sm:px-4 ${
               activeFilter === tab.value ? "bg-background text-primary shadow-sm" : "text-muted-foreground"
             }`}
           >
@@ -81,8 +81,8 @@ export function AdmissionsTable({
       </div>
 
       <Card>
-        <CardContent className="p-0">
-          <table className="w-full text-sm">
+        <CardContent className="overflow-x-auto p-0">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="border-b border-border bg-secondary/50 text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Student</th>

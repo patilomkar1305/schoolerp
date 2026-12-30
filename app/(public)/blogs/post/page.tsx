@@ -54,7 +54,7 @@ function BlogPostContent() {
   const displayDate = post.publishedAt ?? post.createdAt;
 
   return (
-    <article className="container py-16">
+    <article className="container py-10 md:py-16">
       <div className="mx-auto max-w-3xl">
         <Link
           href="/blogs"

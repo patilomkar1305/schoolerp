@@ -2,7 +2,8 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getStoredAcademicYear } from "@/lib/api";
+import { academicYearOf } from "@/lib/academic-year";
 import { StudentDirectoryClient, type StudentRow } from "@/components/admin/StudentDirectoryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,8 @@ function StudentDirectoryContent() {
   const [filterSearch, setFilterSearch] = useState(search);
 
   const load = useCallback(() => {
-    const qs = new URLSearchParams();
+    const year = getStoredAcademicYear(academicYearOf());
+    const qs = new URLSearchParams({ year });
     if (className) qs.set("className", className);
     if (section) qs.set("section", section);
     if (search) qs.set("search", search);
